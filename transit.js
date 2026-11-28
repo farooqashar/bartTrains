@@ -40,10 +40,16 @@ function displayEachTrain(train) {
 
 };
 
+// Only the newest station request may change the list, so a slow answer for a
+// station picked earlier can't land on top of the one picked now.
+let latestRequestId = 0;
+
 function requestData(stationAbbr) {
     // Departures come from our own /api/etd function, which adds the BART API key server-side.
+    const requestId = ++latestRequestId;
     $.getJSON("/api/etd", { orig: stationAbbr })
         .done(function (data) {
+            if (requestId !== latestRequestId) return;
             const station = data && data.root && data.root.station && data.root.station[0];
             const trains = (station && station.etd) || [];
             if (trains.length === 0) {
@@ -53,6 +59,7 @@ function requestData(stationAbbr) {
             trains.forEach(each_train => displayEachTrain(each_train));
         })
         .fail(function (xhr) {
+            if (requestId !== latestRequestId) return;
             const error = xhr.responseJSON && xhr.responseJSON.error;
             showMessage(error || "Couldn't load train times. Try again in a minute.");
         });
