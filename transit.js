@@ -41,10 +41,24 @@ function displayEachTrain(train) {
 };
 
 function requestData(stationAbbr) {
-    let requestURL = "https://api.bart.gov/api/etd.aspx?cmd=etd&orig=" + stationAbbr + "&json=y&key=" + apiKey;
-    $.get(requestURL,
-    function (data) {
-        let trains = data.root.station[0].etd;
-        trains.forEach(each_train => displayEachTrain(each_train));
-    })
+    // Departures come from our own /api/etd function, which adds the BART API key server-side.
+    $.getJSON("/api/etd", { orig: stationAbbr })
+        .done(function (data) {
+            const station = data && data.root && data.root.station && data.root.station[0];
+            const trains = (station && station.etd) || [];
+            if (trains.length === 0) {
+                showMessage("No departures from this station right now.");
+                return;
+            }
+            trains.forEach(each_train => displayEachTrain(each_train));
+        })
+        .fail(function (xhr) {
+            const error = xhr.responseJSON && xhr.responseJSON.error;
+            showMessage(error || "Couldn't load train times. Try again in a minute.");
+        });
+};
+
+function showMessage(text) {
+    $("#trains").append($("<li>").text(text));
+    $("#trains").listview().listview('refresh');
 };
